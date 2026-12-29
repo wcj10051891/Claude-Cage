@@ -175,3 +175,31 @@ func TestSameConnectionsIgnoresOrder(t *testing.T) {
 		t.Fatal("connection set comparison is wrong")
 	}
 }
+
+func TestDesktopNotificationDispatchWithoutTerminal(t *testing.T) {
+	s := testServer(t)
+	events, unsubscribe := s.notifications.subscribe()
+	defer unsubscribe()
+	raw := guestChannelEvent{
+		ID:         "desktop-default:turn:1",
+		Event:      "turn_completed",
+		Connection: "desktop-default",
+		CLIID:      "session-1",
+		Workspace:  "/tmp/my-project",
+	}
+	if !s.dispatchGuestNotification(raw) {
+		t.Fatal("desktop turn completion was not published")
+	}
+	if s.dispatchGuestNotification(raw) {
+		t.Fatal("duplicate desktop event was published twice")
+	}
+	select {
+	case got := <-events:
+		if got.TabID != "desktop" || got.TerminalID != "desktop-default" ||
+			got.TerminalTitle != "Claude Desktop" || got.WorkspaceName != "my-project" {
+			t.Fatalf("unexpected desktop notification payload: %+v", got)
+		}
+	default:
+		t.Fatal("no desktop notification event received")
+	}
+}

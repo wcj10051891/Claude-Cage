@@ -1504,6 +1504,14 @@ function App() {
       if (!detail.terminal_id) return;
       if (detail.connection_id && detail.connection_id !== getClientContext().connection_id) return;
       const state = notificationViewRef.current;
+      if (detail.terminal_id.startsWith("desktop-")) {
+        setSettingsOpen(false);
+        setSafetyOpen(false);
+        setManagementPage("");
+        setHome(false);
+        setDesktopOpen(true);
+        return;
+      }
       const tabId = "terminal:" + detail.terminal_id;
       if (!state.tabs.some((item) => item.id === tabId)) return;
       state.accountDesktops.clear();
@@ -1546,7 +1554,9 @@ function App() {
         state.dialog,
       );
       const viewingTerminal = !overlayOpen && Boolean(
-        detail.tab_id && (state.layout.active === detail.tab_id || state.layout.other === detail.tab_id),
+        detail.tab_id === "desktop"
+          ? state.desktopOpen
+          : detail.tab_id && (state.layout.active === detail.tab_id || state.layout.other === detail.tab_id),
       );
       void dispatchDesktopNotification(detail, {
         prefs: notificationPrefsRef.current,

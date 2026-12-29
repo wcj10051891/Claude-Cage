@@ -151,6 +151,15 @@ if [[ -s "$XDG_RUNTIME_DIR/account-scope" ]]; then
     fi
   fi
 fi
+# Bridge Desktop Code-tab turn/approval events into Cage notifications.
+# A failure keeps the original settings and does not block Desktop.
+notify_config=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+notify_connection=desktop-default
+if [[ -s "$XDG_RUNTIME_DIR/account-scope" ]]; then
+  read -r _ _ notify_code _ < "$XDG_RUNTIME_DIR/account-scope" || :
+  if [[ ${notify_code:-} =~ ^[a-f0-9]{24}$ ]]; then notify_connection="desktop-$notify_code"; fi
+fi
+/usr/bin/python3 -I /usr/local/lib/desktop-notify.py install "$notify_config" "$notify_connection" >/dev/null 2>&1 || :
 browser_lang=${BROWSER_LANG:-}
 if [ -z "$browser_lang" ] && [ -r /etc/workbench/browser.env ]; then
   browser_lang=$(sed -n 's/^BROWSER_LANG=//p' /etc/workbench/browser.env | head -n 1)

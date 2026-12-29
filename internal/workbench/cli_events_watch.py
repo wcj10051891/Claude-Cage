@@ -78,7 +78,7 @@ def watch(request):
         if notifier is None or not ROOT.is_dir():
             return False
         notifier.add(ROOT, IN_CREATE | IN_MOVED_TO)
-        for conn in active:
+        for conn in active + desktop_connections():
             if (ROOT / conn).is_dir():
                 notifier.add(ROOT / conn, IN_MOVED_TO)
         return True
@@ -87,12 +87,21 @@ def watch(request):
         if directory is None:
             return False
         if directory == ROOT:
-            return name in active
+            return name in active or name.startswith("desktop-")
         return name == "state.json"
+
+    def desktop_connections():
+        # Desktop Code-tab sessions register themselves under desktop-*
+        # state directories; the host cannot name them in advance.
+        try:
+            return [entry.name for entry in ROOT.iterdir()
+                    if entry.name.startswith("desktop-") and entry.is_dir()]
+        except OSError:
+            return []
 
     def scan():
         changed = False
-        for conn in active:
+        for conn in active + [c for c in desktop_connections() if c not in active]:
             path = ROOT / conn / "state.json"
             try:
                 st = path.stat()
@@ -112,7 +121,8 @@ def watch(request):
                 last_done[conn] = done
                 if fresh:
                     emit({"id": f"{conn}:turn:{done}", "event": "turn_completed", "connection": conn,
-                          "cli_id": state.get("cli_id", ""), "seq": done})
+                          "cli_id": state.get("cli_id", ""), "seq": done,
+                          "workspace": state.get("workspace", "")})
             approvals = state.get("approvals") if isinstance(state.get("approvals"), list) else []
             for item in approvals:
                 aid = item.get("id") if isinstance(item, dict) else None
@@ -120,7 +130,8 @@ def watch(request):
                     seen_approvals.add(aid)
                     if fresh:
                         emit({"id": f"{conn}:approval:{aid}", "event": "approval_requested", "connection": conn,
-                              "cli_id": state.get("cli_id", "")})
+                              "cli_id": state.get("cli_id", ""),
+                              "workspace": state.get("workspace", "")})
         return changed
 
     watching = ensure_watches()

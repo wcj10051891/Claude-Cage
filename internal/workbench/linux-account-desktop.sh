@@ -185,6 +185,9 @@ fi
 # inside the service's private /tmp so it also exists for the Code tab.
 export CLAUDE_CONFIG_DIR
 CLAUDE_CONFIG_DIR=$(python3 -I -c 'import runpy,sys;print(runpy.run_path("/usr/local/bin/client_runtime.py")["path"](sys.argv[1]))' "$config")
+# Bridge Desktop Code-tab turn/approval events into Cage notifications.
+# A failure keeps the original settings and does not block Desktop.
+/usr/bin/python3 -I /usr/local/lib/desktop-notify.py install "$config" "desktop-$(basename "$base")" >/dev/null 2>&1 || :
 work_home=$HOME
 export HOME="$base/home" XDG_RUNTIME_DIR="$RUNTIME_DIRECTORY"
 unset RUNTIME_DIRECTORY INVOCATION_ID JOURNAL_STREAM SYSTEMD_EXEC_PID

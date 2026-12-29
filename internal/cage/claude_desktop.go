@@ -67,6 +67,9 @@ var desktopFinish string
 //go:embed desktop-identity.py
 var desktopIdentity string
 
+//go:embed desktop-notify.py
+var desktopNotify string
+
 //go:embed desktop-history.py
 var desktopHistory string
 
@@ -90,7 +93,8 @@ func AccountBrowserSupportScript() string {
 		"sudo tee /usr/local/lib/browser-login.mjs >/dev/null <<'CAGE_BROWSER_LOGIN'\n" + browserLogin + "\nCAGE_BROWSER_LOGIN\n" +
 		"sudo tee /usr/local/lib/browser-history.mjs >/dev/null <<'CAGE_BROWSER_HISTORY'\n" + browserHistory + "\nCAGE_BROWSER_HISTORY\n" +
 		"sudo tee /usr/local/lib/desktop-finish.sh >/dev/null <<'DESKTOP_FINISH'\n" + desktopFinish + "\nDESKTOP_FINISH\n" +
-		"sudo tee /usr/local/lib/desktop-auth-browser.py >/dev/null <<'DESKTOP_AUTH_BROWSER'\n" + desktopAuthBrowser + "\nDESKTOP_AUTH_BROWSER\nsudo chmod 0755 /usr/local/lib/desktop-auth-browser.py\n"
+		"sudo tee /usr/local/lib/desktop-auth-browser.py >/dev/null <<'DESKTOP_AUTH_BROWSER'\n" + desktopAuthBrowser + "\nDESKTOP_AUTH_BROWSER\nsudo chmod 0755 /usr/local/lib/desktop-auth-browser.py\n" +
+		"sudo tee /usr/local/lib/desktop-notify.py >/dev/null <<'DESKTOP_NOTIFY'\n" + desktopNotify + "\nDESKTOP_NOTIFY\n"
 }
 
 // DesktopAuthorizationImportScript installs the account keyring and application

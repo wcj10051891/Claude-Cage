@@ -52,6 +52,7 @@ type guestChannelEvent struct {
 	Connection string `json:"connection"`
 	CLIID      string `json:"cli_id"`
 	Seq        int    `json:"seq"`
+	Workspace  string `json:"workspace,omitempty"`
 }
 
 type notificationHub struct {
@@ -153,6 +154,26 @@ func (s *Server) dispatchGuestNotification(raw guestChannelEvent) bool {
 	}
 	if raw.ID == "" || raw.Connection == "" {
 		return false
+	}
+	if strings.HasPrefix(raw.Connection, "desktop-") {
+		// Claude Desktop Code-tab sessions have no terminal; the guest
+		// watcher names them desktop-* and the UI opens the Desktop view.
+		workspaceName := ""
+		if raw.Workspace != "" {
+			base := filepath.Base(strings.TrimRight(raw.Workspace, "/\\"))
+			if base != "." && base != "/" && base != "\\" {
+				workspaceName = base
+			}
+		}
+		return s.notifications.publish(notificationEvent{
+			ID:            raw.ID,
+			Kind:          raw.Event,
+			TerminalID:    raw.Connection,
+			TabID:         "desktop",
+			CLISessionID:  raw.CLIID,
+			TerminalTitle: "Claude Desktop",
+			WorkspaceName: workspaceName,
+		})
 	}
 	terminal := s.terminals.forConversation(raw.Connection)
 	if terminal == nil {
@@ -262,7 +283,7 @@ func (s *Server) monitorTerminalNotifications(ctx context.Context) {
 		s.mu.Unlock()
 		epoch, unlocked := s.account.access()
 		connections := s.terminals.managedConnections()
-		if !ready || !unlocked || len(connections) == 0 {
+		if !ready || !unlocked { // Desktop sessions register guest-side; run even with no terminals.
 			select {
 			case <-ctx.Done():
 				return

@@ -192,7 +192,7 @@ export function NotificationSettings({ onUpdated }) {
     <section className="notification-settings" aria-label={tr("通知")}>
       <div className="section-title">
         <h3>{tr("通知")}</h3>
-        <p>{tr("在终端中的 Claude Code 完成回复或等待确认时发送系统通知，点击通知可回到对应终端。修改后立即生效，无需重启环境。")}</p>
+        <p>{tr("在终端或 Claude Desktop 中的 Claude Code 完成回复或等待确认时发送系统通知，点击通知可回到对应终端或 Desktop。修改后立即生效，无需重启环境。")}</p>
       </div>
 
       {systemStatus && (
@@ -272,7 +272,7 @@ export function NotificationSettings({ onUpdated }) {
       <div className="notification-row">
         <div className="notification-row-copy">
           <strong>{tr("等待确认通知")}</strong>
-          <small>{tr("终端中的 Claude Code 等待你批准权限或操作时发送系统通知。")}</small>
+          <small>{tr("终端或 Claude Desktop 中的 Claude Code 等待你批准权限或操作时发送系统通知。")}</small>
         </div>
         <div className="notification-row-control">
           <InlineSelect
