@@ -42,6 +42,20 @@ export function buildNotificationContent(event, tr = (text, ...values) =>
 ) {
   const parts = [event?.workspace_name, event?.terminal_title].filter((item) => typeof item === "string" && item.trim());
   const label = parts.join(" · ");
+  // Desktop Code-tab events carry tab_id "desktop" and open the Desktop
+  // view on click, not a terminal.
+  if (event?.tab_id === "desktop") {
+    if (event?.kind === "approval_requested") {
+      return {
+        title: tr("Claude Code 等待确认"),
+        body: label ? tr("{0} · 点击前往 Desktop 处理", label) : tr("Desktop 有操作等待确认，点击返回 Desktop"),
+      };
+    }
+    return {
+      title: tr("Claude Code 已完成回复"),
+      body: label ? tr("{0} · 点击返回 Desktop", label) : tr("本轮回复已结束，点击返回 Desktop"),
+    };
+  }
   if (event?.kind === "approval_requested") {
     return {
       title: tr("Claude Code 等待确认"),

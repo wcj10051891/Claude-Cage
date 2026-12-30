@@ -41,6 +41,17 @@ test("buildNotificationContent uses generic completion copy without leaking tran
   assert.equal(approval.body, "终端有操作等待确认，点击返回终端");
 });
 
+test("buildNotificationContent names Desktop for Desktop Code-tab events", () => {
+  const turn = buildNotificationContent({
+    kind: "turn_completed", tab_id: "desktop",
+    workspace_name: "demo", terminal_title: "Claude Desktop",
+  });
+  assert.equal(turn.body, "demo · Claude Desktop · 点击返回 Desktop");
+
+  const approval = buildNotificationContent({ kind: "approval_requested", tab_id: "desktop" });
+  assert.equal(approval.body, "Desktop 有操作等待确认，点击返回 Desktop");
+});
+
 test("dispatchDesktopNotification sends once per event id and passes sound and terminal target", async () => {
   const calls = [];
   const dedup = createNotificationDeduplicator();

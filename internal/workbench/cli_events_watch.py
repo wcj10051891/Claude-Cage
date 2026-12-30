@@ -4,12 +4,14 @@
 import ctypes
 import json
 import os
+import re
 import select
 import struct
 import sys
 import time
 
 IN_MOVED_TO, IN_CREATE, IN_Q_OVERFLOW, IN_IGNORED, IN_ONLYDIR = 0x80, 0x100, 0x4000, 0x8000, 0x1000000
+DESKTOP_CONNECTION = re.compile(r"desktop-([0-9a-f]{24}|default)")
 
 
 def read_json(path):
@@ -68,7 +70,7 @@ def watch(request):
     # started; forwarding them would replay stale banners at once.
     max_age = max(1.0, float(request.get("max_age", 60.0)))
     fast, slow = 0.2, 1.5
-    file_stats, last_done, seen_approvals = {}, {}, set()
+    file_stats, last_done, last_epoch, seen_approvals = {}, {}, {}, set()
     try:
         notifier = Inotify() if request.get("inotify", True) else None
     except (OSError, AttributeError):
@@ -87,15 +89,16 @@ def watch(request):
         if directory is None:
             return False
         if directory == ROOT:
-            return name in active or name.startswith("desktop-")
+            return name in active or bool(DESKTOP_CONNECTION.fullmatch(name))
         return name == "state.json"
 
     def desktop_connections():
-        # Desktop Code-tab sessions register themselves under desktop-*
-        # state directories; the host cannot name them in advance.
+        # Desktop Code-tab sessions register themselves under per-session
+        # desktop-<hash> state directories (desktop-default is the shared
+        # name older installs used); the host cannot name them in advance.
         try:
             return [entry.name for entry in ROOT.iterdir()
-                    if entry.name.startswith("desktop-") and entry.is_dir()]
+                    if DESKTOP_CONNECTION.fullmatch(entry.name) and entry.is_dir()]
         except OSError:
             return []
 
@@ -115,12 +118,25 @@ def watch(request):
             state = read_json(path)
             updated = state.get("updated_at")
             fresh = isinstance(updated, (int, float)) and time.time() - updated <= max_age and not state.get("closed")
+            epoch = state.get("epoch")
+            epoch = epoch if isinstance(epoch, str) and epoch else ""
+            if epoch != last_epoch.get(conn, ""):
+                # A rotated session epoch resets turn_done to 0; clear the
+                # prior watermark so early turns of the restarted session
+                # are emitted instead of swallowed.
+                last_epoch[conn] = epoch
+                last_done[conn] = 0
             done = state.get("turn_done")
             done = done if isinstance(done, int) and done > 0 else 0
             if done > last_done.get(conn, 0):
                 last_done[conn] = done
                 if fresh:
-                    emit({"id": f"{conn}:turn:{done}", "event": "turn_completed", "connection": conn,
+                    # Desktop state carries an epoch that rotates when the
+                    # session restarts and its turn count resets, so a
+                    # recycled count is not deduplicated against the
+                    # previous run's identical id.
+                    suffix = f":{epoch}" if epoch else ""
+                    emit({"id": f"{conn}:turn:{done}{suffix}", "event": "turn_completed", "connection": conn,
                           "cli_id": state.get("cli_id", ""), "seq": done,
                           "workspace": state.get("workspace", "")})
             approvals = state.get("approvals") if isinstance(state.get("approvals"), list) else []

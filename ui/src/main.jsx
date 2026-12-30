@@ -1544,20 +1544,23 @@ function App() {
         return;
       }
       const state = notificationViewRef.current;
-      const overlayOpen = Boolean(
+      const modalOverlayOpen = Boolean(
         state.settingsOpen ||
         state.managementPage ||
-        state.desktopOpen ||
-        state.viewingAccountDesktop ||
         state.showHome ||
         state.safetyOpen ||
         state.dialog,
       );
-      const viewingTerminal = !overlayOpen && Boolean(
-        detail.tab_id === "desktop"
-          ? state.desktopOpen
-          : detail.tab_id && (state.layout.active === detail.tab_id || state.layout.other === detail.tab_id),
+      const overlayOpen = Boolean(
+        modalOverlayOpen ||
+        state.desktopOpen ||
+        state.viewingAccountDesktop,
       );
+      const viewingTerminal = detail.tab_id === "desktop"
+        ? !modalOverlayOpen && Boolean(state.desktopOpen || state.viewingAccountDesktop)
+        : !overlayOpen && Boolean(
+            detail.tab_id && (state.layout.active === detail.tab_id || state.layout.other === detail.tab_id),
+          );
       void dispatchDesktopNotification(detail, {
         prefs: notificationPrefsRef.current,
         viewState: { windowFocused: isWindowFocused(), viewingTerminal },

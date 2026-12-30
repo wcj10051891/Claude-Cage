@@ -186,8 +186,15 @@ fi
 export CLAUDE_CONFIG_DIR
 CLAUDE_CONFIG_DIR=$(python3 -I -c 'import runpy,sys;print(runpy.run_path("/usr/local/bin/client_runtime.py")["path"](sys.argv[1]))' "$config")
 # Bridge Desktop Code-tab turn/approval events into Cage notifications.
-# A failure keeps the original settings and does not block Desktop.
-/usr/bin/python3 -I /usr/local/lib/desktop-notify.py install "$config" "desktop-$(basename "$base")" >/dev/null 2>&1 || :
+# A failure keeps the original settings and does not block Desktop. The
+# hooks live only for this session: the EXIT trap (replaced in the --apps
+# stage, which exec discards this one) removes exactly the handlers
+# install added, or repoints them at a surviving Desktop sharing the
+# config directory. A browser-only session never installs them.
+if [[ $action != browser ]]; then
+  /usr/bin/python3 -I /usr/local/lib/desktop-notify.py install "$config" "desktop-$(basename "$base")" "$$" >/dev/null 2>&1 || :
+  trap '/usr/bin/python3 -I /usr/local/lib/desktop-notify.py uninstall "desktop-$(basename "$base")" "$config" >/dev/null 2>&1 || :' EXIT
+fi
 work_home=$HOME
 export HOME="$base/home" XDG_RUNTIME_DIR="$RUNTIME_DIRECTORY"
 unset RUNTIME_DIRECTORY INVOCATION_ID JOURNAL_STREAM SYSTEMD_EXEC_PID
@@ -371,6 +378,9 @@ on_term() {
   if [[ -n "$app" ]]; then
     kill -TERM "$app" 2>/dev/null || :
   fi
+  if [[ $action != browser ]]; then
+    /usr/bin/python3 -I /usr/local/lib/desktop-notify.py uninstall "desktop-$(basename "$base")" >/dev/null 2>&1 || :
+  fi
   if [[ -f "$XDG_RUNTIME_DIR/stopping" ]]; then
     rm -f "$XDG_RUNTIME_DIR/stopping"
     exit 0
@@ -401,6 +411,12 @@ if [[ $profile == persistent ]]; then
     if [[ $action != browser && $i -ge 100 ]]; then exit 1; fi
     sleep .05
   done
+fi
+# Remove the notification hooks prepare_display installed when this
+# session ends; finish_browser still flushes Firefox first. The trap
+# prepare_display set did not survive the exec into this stage.
+if [[ $action != browser ]]; then
+  trap 'if declare -F finish_browser >/dev/null; then finish_browser; fi; /usr/bin/python3 -I /usr/local/lib/desktop-notify.py uninstall "desktop-$(basename "$base")" >/dev/null 2>&1 || :' EXIT
 fi
 # Desktop emits the active identity from its native account provider after
 # the renderer confirms the login. Keep the filtered stream in the unit's

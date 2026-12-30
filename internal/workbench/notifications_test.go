@@ -180,10 +180,12 @@ func TestDesktopNotificationDispatchWithoutTerminal(t *testing.T) {
 	s := testServer(t)
 	events, unsubscribe := s.notifications.subscribe()
 	defer unsubscribe()
+	// Per-Code-session connections: two parallel sessions in the same
+	// workspace publish independently and deduplicate only themselves.
 	raw := guestChannelEvent{
-		ID:         "desktop-default:turn:1",
+		ID:         "desktop-0123456789abcdef01234567:turn:1:epoch-a",
 		Event:      "turn_completed",
-		Connection: "desktop-default",
+		Connection: "desktop-0123456789abcdef01234567",
 		CLIID:      "session-1",
 		Workspace:  "/tmp/my-project",
 	}
@@ -193,13 +195,29 @@ func TestDesktopNotificationDispatchWithoutTerminal(t *testing.T) {
 	if s.dispatchGuestNotification(raw) {
 		t.Fatal("duplicate desktop event was published twice")
 	}
-	select {
-	case got := <-events:
-		if got.TabID != "desktop" || got.TerminalID != "desktop-default" ||
-			got.TerminalTitle != "Claude Desktop" || got.WorkspaceName != "my-project" {
-			t.Fatalf("unexpected desktop notification payload: %+v", got)
+	other := guestChannelEvent{
+		ID:         "desktop-89abcdef0123456701234567:approval:approval-1",
+		Event:      "approval_requested",
+		Connection: "desktop-89abcdef0123456701234567",
+		CLIID:      "session-2",
+		Workspace:  "/tmp/my-project",
+	}
+	if !s.dispatchGuestNotification(other) {
+		t.Fatal("parallel desktop session approval was not published")
+	}
+	for _, want := range []struct{ terminalID, kind, sessionID string }{
+		{raw.Connection, "turn_completed", "session-1"},
+		{other.Connection, "approval_requested", "session-2"},
+	} {
+		select {
+		case got := <-events:
+			if got.TabID != "desktop" || got.TerminalID != want.terminalID ||
+				got.Kind != want.kind || got.CLISessionID != want.sessionID ||
+				got.TerminalTitle != "Claude Desktop" || got.WorkspaceName != "my-project" {
+				t.Fatalf("unexpected desktop notification payload: %+v", got)
+			}
+		default:
+			t.Fatal("no desktop notification event received")
 		}
-	default:
-		t.Fatal("no desktop notification event received")
 	}
 }

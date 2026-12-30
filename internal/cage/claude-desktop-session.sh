@@ -23,6 +23,9 @@ on_term() {
   if [ -n "${app_pid:-}" ]; then
     kill -TERM "$app_pid" 2>/dev/null || true
   fi
+  if [ -n "${notify_connection:-}" ]; then
+    /usr/bin/python3 -I /usr/local/lib/desktop-notify.py uninstall "$notify_connection" "${notify_config:-}" >/dev/null 2>&1 || :
+  fi
   if [ -f "$XDG_RUNTIME_DIR/stopping" ]; then
     rm -f "$XDG_RUNTIME_DIR/stopping"
     exit 0
@@ -152,14 +155,18 @@ if [[ -s "$XDG_RUNTIME_DIR/account-scope" ]]; then
   fi
 fi
 # Bridge Desktop Code-tab turn/approval events into Cage notifications.
-# A failure keeps the original settings and does not block Desktop.
+# A failure keeps the original settings and does not block Desktop. The
+# hooks live only for this session: the EXIT trap removes exactly the
+# handlers install added (or repoints them at a surviving Desktop sharing
+# the config directory), so stopping Desktop leaves settings.json as found.
 notify_config=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 notify_connection=desktop-default
 if [[ -s "$XDG_RUNTIME_DIR/account-scope" ]]; then
   read -r _ _ notify_code _ < "$XDG_RUNTIME_DIR/account-scope" || :
   if [[ ${notify_code:-} =~ ^[a-f0-9]{24}$ ]]; then notify_connection="desktop-$notify_code"; fi
 fi
-/usr/bin/python3 -I /usr/local/lib/desktop-notify.py install "$notify_config" "$notify_connection" >/dev/null 2>&1 || :
+/usr/bin/python3 -I /usr/local/lib/desktop-notify.py install "$notify_config" "$notify_connection" "$$" >/dev/null 2>&1 || :
+trap '/usr/bin/python3 -I /usr/local/lib/desktop-notify.py uninstall "$notify_connection" "$notify_config" >/dev/null 2>&1 || :; kill "$display_pid" 2>/dev/null || true' EXIT
 browser_lang=${BROWSER_LANG:-}
 if [ -z "$browser_lang" ] && [ -r /etc/workbench/browser.env ]; then
   browser_lang=$(sed -n 's/^BROWSER_LANG=//p' /etc/workbench/browser.env | head -n 1)
