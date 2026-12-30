@@ -2571,14 +2571,25 @@ svg {
   .status-feedback.transient .safety-checklist-link {
     pointer-events: auto;
   }
+  /* Labels ellipsize under pressure instead of pushing the clock, speed or
+     controls offscreen; nothing is hidden at this width. Detail labels
+     give up space before the stop control and numeric latency readout. */
+  .status-bar > button {
+    min-width: 34px;
+  }
+  .status-bar > .status-detail {
+    flex-shrink: 4;
+  }
+  .status-latency {
+    flex-shrink: 0.5;
+  }
+}
+/* Only below the original 46rem threshold does the speed readout give up its
+   space; showing the date in the clock must not hide it any earlier. */
+@container status-bar (max-width: 46rem) {
   .status-network-speed {
     display: none;
   }
-  .status-bar > button:not(.status-detail) > span {
-    max-width: 8em;
-  }
-}
-@container status-bar (max-width: 46rem) {
   .status-latency {
     min-width: 34px;
     flex-shrink: 1;
